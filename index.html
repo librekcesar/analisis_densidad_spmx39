@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.3.0/dist/leaflet.css" />
+    <link rel="stylesheet" href="leaflet-search-master/leaflet-search-master/src/leaflet-search.css" />
+    <script src="https://unpkg.com/leaflet@1.3.0/dist/leaflet.js"></script>
+    <script src="leaflet-search-master/leaflet-search-master/src/leaflet-search.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chroma-js/2.1.0/chroma.min.js"></script> <!--NOTA IMPORTANTE: cuando hagas clasifcación, siempre agrega la librería de chroma-->
+    
+    <script src="https://cdn.jsdelivr.net/leaflet.choropleth/1.0.0/choropleth.min.js"></script> <!--esta librería permite llamar la clasificación para mostrar la capa-->
+
+    <style>
+        #map { 
+            width: 100%;
+            height: 900px;
+            box-shadow: 5px 5px 5px #888; 
+        }
+
+         #map-title {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: white;
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 20px;
+            font-family: Arial, sans-serif;
+            font-weight: bold;
+            z-index: 1000;
+            border: 1px solid black;
+        }
+      
+     #map-legend {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: white;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-family: Arial, sans-serif;
+            font-size: 13px;
+            line-height: 1.5em;
+            box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.3);
+            z-index: 1000;
+            max-height: 400px;
+            overflow-y: auto;
+            width: 250px;
+        }
+
+        #legend-toggle { cursor: pointer; margin-bottom: 5px; font-weight: bold; }
+        #toggle-icon { float: right; }
+        .legend-circle { width: 12px; height: 12px; display: inline-block; border-radius: 50%; border: 1px solid #000; margin-right: 5px; }
+
+    </style>
+</head>
+<body>
+
+    <div id="map-title">Análisis de densidad de SPMX39 (Diciembre vs Febrero)</div>
+    <div id="map"></div>
+    <div id="map-legend">
+        <div id="legend-toggle">Simbología <span id="toggle-icon">▼</span></div>
+        <div id="legend-content">
+            <hr>
+            <strong>Densidad (Paquetes/km²)</strong><br>
+            <div><span class="legend-circle" style="background-color: #900404;"></span> 0 - 1 (Baja)</div>
+            <div><span class="legend-circle" style="background-color: #cb5d03;"></span> 1 - 10</div>
+            <div><span class="legend-circle" style="background-color: #bea007;"></span> 10 - 15</div>
+            <div><span class="legend-circle" style="background-color: #ecf019;"></span> 15 - 20</div>
+            <div><span class="legend-circle" style="background-color: #92d806;"></span> 20 - 40</div>
+            <div><span class="legend-circle" style="background-color: #06950f;"></span> 40 - 50</div>
+            <div><span class="legend-circle" style="background-color: #036407;"></span> Mayor a 50 (Alta)</div>
+            <hr>
+            
+        </div>
+    </div>
+
+
+    <script type="text/javascript" src="entregas_dic_copia.js"></script>
+    <script type="text/javascript" src="entregas_feb_copia.js"></script>
+    <script type="text/javascript" src="spmx39_zonas_count_feb_copia.js"></script>
+    <script type="text/javascript" src="spmx39_zonas_count_copia.js"></script>
+
+    <script>
+        var map = L.map("map").setView([19.3337, -98.8178], 11);
+        L.tileLayer("http://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            attribution: 'Map data &copy; <a href="http://openstreetmap.org">OpenStreetMap</a> contributors, <a href="http://creativecommons.org/licenses/by-sa/2.0/">CC-BY-SA</a>',
+            maxZoom: 18
+        }).addTo(map);
+
+        // Capas existentes
+       
+        //capa de puntos (Volumen octubre)
+
+        
+        var centroideLayer = L.geoJSON(dic, {
+            pointToLayer: function (feature, latlng) {
+                return L.circleMarker(latlng, {
+                    radius: 8,
+                    fillColor: "#f1ed08",  // Color azul para centroides
+                    color: "#000",
+                    weight: 1,
+                    opacity: 1,
+                    fillOpacity: 0.8
+                });
+            },
+            onEachFeature: function (feature, layer) {
+                layer.bindPopup("<b>LATITUD:</b> " + feature.properties.LATITUD + "<br><b>LONGITUD:</b> " + feature.properties.LONGITUD);
+            }
+        });
+
+        ///Segunda capa de puntos
+        var centroideLayer2 = L.geoJSON(ene, {
+            pointToLayer: function (feature, latlng) {
+                return L.circleMarker(latlng, {
+                    radius: 8,
+                    fillColor: "#0a6dec",  // Color azul para centroides
+                    color: "#000",
+                    weight: 1,
+                    opacity: 1,
+                    fillOpacity: 0.8
+                });
+            },
+            onEachFeature: function (feature, layer) {
+                layer.bindPopup("<b>LATITUD:</b> " + feature.properties.latitud + "<br><b>LONGITUD:</b> " + feature.properties.longitud);
+            }
+        });
+
+        ///tercer capa febrero
+ function style3(feature) {
+            var values = mx32.features.map(f => f.properties.densidad);//Aqui se llama a la capa y el atributo a clasificar
+            var scale = chroma.scale('RdYlGn').domain([Math.min(...values), Math.max(...values)]).classes(chroma.limits(values, 'jenks', 7));
+            return {
+                fillColor: scale(feature.properties.densidad),//aca se tiene que llamar de nuevo el atributo para fillcolor
+                weight: 1,
+                opacity: 1,
+                color: 'black',
+                dashArray: '2',
+                fillOpacity: 0.7
+            };
+        }
+
+        function onEachFeature3(feature, layer) {
+            if (feature.properties) {
+                layer.bindPopup('<p> Zonificación: ' + feature.properties.zonificacion + '</p>'+ '</p><p>Densidad: ' + feature.properties.densidad + '</p>' + '</p><p>numero de paquetes febrero: ' + feature.properties.NUMPOINTS + '</p>' );
+            }
+        }
+
+        var layerGroup3 = L.geoJSON(mx32, {
+            style: style3,
+            onEachFeature: onEachFeature3
+        });
+
+
+        
+
+        // Cuarta capa con clasificación Natural Jenks
+        function style4(feature) {
+            var values = mx3.features.map(f => f.properties.densidad);//Aqui se llama a la capa y el atributo a clasificar
+            var scale = chroma.scale('RdYlGn').domain([Math.min(...values), Math.max(...values)]).classes(chroma.limits(values, 'jenks', 7));
+            return {
+                fillColor: scale(feature.properties.densidad),//aca se tiene que llamar de nuevo el atributo para fillcolor
+                weight: 1,
+                opacity: 1,
+                color: 'black',
+                dashArray: '2',
+                fillOpacity: 0.7
+            };
+        }
+
+        function onEachFeature4(feature, layer) {
+            if (feature.properties) {
+                layer.bindPopup('<p> Zonificación: ' + feature.properties.zonificacion + '</p>'+ '</p><p>Densidad: ' + feature.properties.densidad + '</p>' + '</p><p>numero de paquetes diciembre: ' + feature.properties.NUMPOINTS + '</p>' );
+            }
+        }
+
+        var layerGroup4 = L.geoJSON(mx3, {
+            style: style4,
+            onEachFeature: onEachFeature4
+        });
+
+        // Mapa base y controles de capas
+        var baseMaps = {
+            "Mapa Base": map
+        };
+
+        var overlayMaps = {
+            "Distribución de entregas de Diciembre": centroideLayer,
+            "Distribución de entregas de febrero": centroideLayer2,
+            "Densidad de entregas SPMX39 (febrero)": layerGroup3,
+            "Densidad de entregas SPMX39 (diciembre)": layerGroup4
+            
+        };
+
+        L.control.layers(baseMaps, overlayMaps, {
+            collapsed: false
+        }).addTo(map);
+
+
+
+
+var legend = L.control({ position: 'bottomright' });
+
+legend.onAdd = function (map) {
+    var div = L.DomUtil.create('div', 'info legend');
+    var grades = chroma.limits(values, 'jenks', 7); // los mismos límites usados en la clasificación
+    var labels = [];
+    var scale = chroma.scale('RdYlGn').domain([Math.min(...values), Math.max(...values)]);
+
+    // Generar la leyenda con colores y rangos
+    for (var i = 0; i < grades.length - 1; i++) {
+        div.innerHTML +=
+            '<i style="background:' + scale(grades[i]) + '"></i> ' +
+            Math.round(grades[i]) + (grades[i + 1] ? '&ndash;' + Math.round(grades[i + 1]) + '<br>' : '+');
+    }
+
+    return div;
+};
+
+    
+    layerGroup.addTo(map);
+    legend.addTo(map);
+    </script>
+</body>
+</html>
